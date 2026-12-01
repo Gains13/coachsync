@@ -28,3 +28,173 @@ body {
     letter-spacing: -0.02em;
   }
 }
+
+/* ---------- Dark mode ----------
+   The theme is chosen in the app (Light / Dark / System) and applied as
+   data-theme on <html> before React loads (see index.html). Utilities compile
+   to CSS variables, so redefining them recolors every page: pale tints
+   (bg-red-50, border-amber-200...) become dark washes and dark text shades
+   (text-emerald-700...) become light. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --dm-surface: #161b23;
+  --dm-raised: #1e2530;
+
+  --color-canvas: #0d1117;
+  --color-line: #2a323e;
+  --color-ink: #e6eaf0;
+  --color-muted: #9aa5b4;
+  --color-accent: #4d74ff;
+  --color-accent-dark: #3d63ef;
+  --color-accent-soft: #1b2648;
+
+  --color-red-50: color-mix(in oklab, #ef4444 14%, var(--dm-surface));
+  --color-red-100: color-mix(in oklab, #ef4444 20%, var(--dm-surface));
+  --color-red-200: color-mix(in oklab, #ef4444 30%, var(--dm-surface));
+  --color-red-300: color-mix(in oklab, #ef4444 42%, var(--dm-surface));
+  --color-red-700: color-mix(in oklab, #ef4444 72%, #fff);
+  --color-red-800: color-mix(in oklab, #ef4444 58%, #fff);
+  --color-red-900: color-mix(in oklab, #ef4444 44%, #fff);
+  --color-rose-50: color-mix(in oklab, #f43f5e 14%, var(--dm-surface));
+  --color-rose-100: color-mix(in oklab, #f43f5e 20%, var(--dm-surface));
+  --color-rose-200: color-mix(in oklab, #f43f5e 30%, var(--dm-surface));
+  --color-rose-300: color-mix(in oklab, #f43f5e 42%, var(--dm-surface));
+  --color-rose-700: color-mix(in oklab, #f43f5e 72%, #fff);
+  --color-rose-800: color-mix(in oklab, #f43f5e 58%, #fff);
+  --color-rose-900: color-mix(in oklab, #f43f5e 44%, #fff);
+  --color-orange-50: color-mix(in oklab, #f97316 14%, var(--dm-surface));
+  --color-orange-100: color-mix(in oklab, #f97316 20%, var(--dm-surface));
+  --color-orange-200: color-mix(in oklab, #f97316 30%, var(--dm-surface));
+  --color-orange-300: color-mix(in oklab, #f97316 42%, var(--dm-surface));
+  --color-orange-700: color-mix(in oklab, #f97316 72%, #fff);
+  --color-orange-800: color-mix(in oklab, #f97316 58%, #fff);
+  --color-orange-900: color-mix(in oklab, #f97316 44%, #fff);
+  --color-amber-50: color-mix(in oklab, #f59e0b 14%, var(--dm-surface));
+  --color-amber-100: color-mix(in oklab, #f59e0b 20%, var(--dm-surface));
+  --color-amber-200: color-mix(in oklab, #f59e0b 30%, var(--dm-surface));
+  --color-amber-300: color-mix(in oklab, #f59e0b 42%, var(--dm-surface));
+  --color-amber-700: color-mix(in oklab, #f59e0b 72%, #fff);
+  --color-amber-800: color-mix(in oklab, #f59e0b 58%, #fff);
+  --color-amber-900: color-mix(in oklab, #f59e0b 44%, #fff);
+  --color-yellow-50: color-mix(in oklab, #eab308 14%, var(--dm-surface));
+  --color-yellow-100: color-mix(in oklab, #eab308 20%, var(--dm-surface));
+  --color-yellow-200: color-mix(in oklab, #eab308 30%, var(--dm-surface));
+  --color-yellow-300: color-mix(in oklab, #eab308 42%, var(--dm-surface));
+  --color-yellow-700: color-mix(in oklab, #eab308 72%, #fff);
+  --color-yellow-800: color-mix(in oklab, #eab308 58%, #fff);
+  --color-yellow-900: color-mix(in oklab, #eab308 44%, #fff);
+  --color-green-50: color-mix(in oklab, #22c55e 14%, var(--dm-surface));
+  --color-green-100: color-mix(in oklab, #22c55e 20%, var(--dm-surface));
+  --color-green-200: color-mix(in oklab, #22c55e 30%, var(--dm-surface));
+  --color-green-300: color-mix(in oklab, #22c55e 42%, var(--dm-surface));
+  --color-green-700: color-mix(in oklab, #22c55e 72%, #fff);
+  --color-green-800: color-mix(in oklab, #22c55e 58%, #fff);
+  --color-green-900: color-mix(in oklab, #22c55e 44%, #fff);
+  --color-emerald-50: color-mix(in oklab, #10b981 14%, var(--dm-surface));
+  --color-emerald-100: color-mix(in oklab, #10b981 20%, var(--dm-surface));
+  --color-emerald-200: color-mix(in oklab, #10b981 30%, var(--dm-surface));
+  --color-emerald-300: color-mix(in oklab, #10b981 42%, var(--dm-surface));
+  --color-emerald-700: color-mix(in oklab, #10b981 72%, #fff);
+  --color-emerald-800: color-mix(in oklab, #10b981 58%, #fff);
+  --color-emerald-900: color-mix(in oklab, #10b981 44%, #fff);
+  --color-teal-50: color-mix(in oklab, #14b8a6 14%, var(--dm-surface));
+  --color-teal-100: color-mix(in oklab, #14b8a6 20%, var(--dm-surface));
+  --color-teal-200: color-mix(in oklab, #14b8a6 30%, var(--dm-surface));
+  --color-teal-300: color-mix(in oklab, #14b8a6 42%, var(--dm-surface));
+  --color-teal-700: color-mix(in oklab, #14b8a6 72%, #fff);
+  --color-teal-800: color-mix(in oklab, #14b8a6 58%, #fff);
+  --color-teal-900: color-mix(in oklab, #14b8a6 44%, #fff);
+  --color-sky-50: color-mix(in oklab, #0ea5e9 14%, var(--dm-surface));
+  --color-sky-100: color-mix(in oklab, #0ea5e9 20%, var(--dm-surface));
+  --color-sky-200: color-mix(in oklab, #0ea5e9 30%, var(--dm-surface));
+  --color-sky-300: color-mix(in oklab, #0ea5e9 42%, var(--dm-surface));
+  --color-sky-700: color-mix(in oklab, #0ea5e9 72%, #fff);
+  --color-sky-800: color-mix(in oklab, #0ea5e9 58%, #fff);
+  --color-sky-900: color-mix(in oklab, #0ea5e9 44%, #fff);
+  --color-blue-50: color-mix(in oklab, #3b82f6 14%, var(--dm-surface));
+  --color-blue-100: color-mix(in oklab, #3b82f6 20%, var(--dm-surface));
+  --color-blue-200: color-mix(in oklab, #3b82f6 30%, var(--dm-surface));
+  --color-blue-300: color-mix(in oklab, #3b82f6 42%, var(--dm-surface));
+  --color-blue-700: color-mix(in oklab, #3b82f6 72%, #fff);
+  --color-blue-800: color-mix(in oklab, #3b82f6 58%, #fff);
+  --color-blue-900: color-mix(in oklab, #3b82f6 44%, #fff);
+  --color-indigo-50: color-mix(in oklab, #6366f1 14%, var(--dm-surface));
+  --color-indigo-100: color-mix(in oklab, #6366f1 20%, var(--dm-surface));
+  --color-indigo-200: color-mix(in oklab, #6366f1 30%, var(--dm-surface));
+  --color-indigo-300: color-mix(in oklab, #6366f1 42%, var(--dm-surface));
+  --color-indigo-700: color-mix(in oklab, #6366f1 72%, #fff);
+  --color-indigo-800: color-mix(in oklab, #6366f1 58%, #fff);
+  --color-indigo-900: color-mix(in oklab, #6366f1 44%, #fff);
+  --color-violet-50: color-mix(in oklab, #8b5cf6 14%, var(--dm-surface));
+  --color-violet-100: color-mix(in oklab, #8b5cf6 20%, var(--dm-surface));
+  --color-violet-200: color-mix(in oklab, #8b5cf6 30%, var(--dm-surface));
+  --color-violet-300: color-mix(in oklab, #8b5cf6 42%, var(--dm-surface));
+  --color-violet-700: color-mix(in oklab, #8b5cf6 72%, #fff);
+  --color-violet-800: color-mix(in oklab, #8b5cf6 58%, #fff);
+  --color-violet-900: color-mix(in oklab, #8b5cf6 44%, #fff);
+  --color-purple-50: color-mix(in oklab, #a855f7 14%, var(--dm-surface));
+  --color-purple-100: color-mix(in oklab, #a855f7 20%, var(--dm-surface));
+  --color-purple-200: color-mix(in oklab, #a855f7 30%, var(--dm-surface));
+  --color-purple-300: color-mix(in oklab, #a855f7 42%, var(--dm-surface));
+  --color-purple-700: color-mix(in oklab, #a855f7 72%, #fff);
+  --color-purple-800: color-mix(in oklab, #a855f7 58%, #fff);
+  --color-purple-900: color-mix(in oklab, #a855f7 44%, #fff);
+  --color-slate-50: color-mix(in oklab, #64748b 14%, var(--dm-surface));
+  --color-slate-100: color-mix(in oklab, #64748b 20%, var(--dm-surface));
+  --color-slate-200: color-mix(in oklab, #64748b 30%, var(--dm-surface));
+  --color-slate-300: color-mix(in oklab, #64748b 42%, var(--dm-surface));
+  --color-slate-700: color-mix(in oklab, #64748b 72%, #fff);
+  --color-slate-800: color-mix(in oklab, #64748b 58%, #fff);
+  --color-slate-900: color-mix(in oklab, #64748b 44%, #fff);
+  --color-gray-50: color-mix(in oklab, #6b7280 14%, var(--dm-surface));
+  --color-gray-100: color-mix(in oklab, #6b7280 20%, var(--dm-surface));
+  --color-gray-200: color-mix(in oklab, #6b7280 30%, var(--dm-surface));
+  --color-gray-300: color-mix(in oklab, #6b7280 42%, var(--dm-surface));
+  --color-gray-700: color-mix(in oklab, #6b7280 72%, #fff);
+  --color-gray-800: color-mix(in oklab, #6b7280 58%, #fff);
+  --color-gray-900: color-mix(in oklab, #6b7280 44%, #fff);
+}
+
+/* White surfaces become the dark card colour. text-white stays white. */
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .hover\:bg-white:hover {
+  background-color: var(--dm-surface);
+}
+:root[data-theme="dark"] .bg-white\/90,
+:root[data-theme="dark"] .bg-white\/70 {
+  background-color: color-mix(in oklab, var(--dm-surface) 88%, transparent);
+}
+:root[data-theme="dark"] .border-white,
+:root[data-theme="dark"] .ring-white {
+  border-color: var(--dm-surface);
+  --tw-ring-color: var(--dm-surface);
+}
+
+/* "Ink" blocks are the dark hero cards and dark buttons: keep them dark
+   (raised) rather than flipping to the light text colour. */
+:root[data-theme="dark"] .bg-ink,
+:root[data-theme="dark"] .hover\:bg-ink:hover {
+  background-color: var(--dm-raised);
+}
+:root[data-theme="dark"] .bg-ink\/85,
+:root[data-theme="dark"] .hover\:bg-ink\/85:hover {
+  background-color: color-mix(in oklab, var(--dm-raised) 85%, #fff);
+}
+:root[data-theme="dark"] .bg-ink\/40,
+:root[data-theme="dark"] .bg-ink\/50,
+:root[data-theme="dark"] .bg-ink\/70 {
+  background-color: rgb(0 0 0 / 0.65);
+}
+:root[data-theme="dark"] .border-ink {
+  border-color: var(--color-line);
+}
+
+/* Soft shadows read as smudges on dark backgrounds. */
+:root[data-theme="dark"] [class*="shadow-["] {
+  --tw-shadow: 0 8px 30px rgb(0 0 0 / 0.45);
+}
+
+:root[data-theme="dark"] img {
+  color-scheme: light;
+}

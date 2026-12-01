@@ -29,6 +29,7 @@ type Profile = {
   client_id: string | null;
   avatar_url?: string | null;
   coaching_type?: string | null;
+  app_access?: string | null;
 };
 
 type Plan = {
@@ -76,6 +77,7 @@ type BoardClient = {
   name: string;
   clientCode: string;
   coachingType: CoachingType;
+  noApp: boolean;
   plan: Plan | null;
   totalWeeks: number;
   current: BoardWeek | null;
@@ -251,6 +253,7 @@ export default function TrainerProgramming() {
         name: profile.full_name || "Unnamed client",
         clientCode: profile.client_id || "",
         coachingType: asCoachingType(profile.coaching_type),
+        noApp: profile.app_access === "none",
         plan,
         totalWeeks: Math.max(plan?.planned_weeks || 0, clientWeeks[clientWeeks.length - 1]?.number || 0),
         current,
@@ -478,6 +481,9 @@ function ClientCard({
         >
           {COACHING_LABELS[client.coachingType]} ⇄
         </button>
+        {client.noApp && (
+          <span className="rounded-full bg-canvas px-2.5 py-1 font-bold text-muted ring-1 ring-line">No app</span>
+        )}
         <span className="text-muted">Last trained: <b className="text-ink">{daysAgo(client.lastTrained)}</b></span>
         <span className="text-muted">This week: <b className="text-ink">{client.sessionsThisWeek}</b></span>
         {client.painRecently && (

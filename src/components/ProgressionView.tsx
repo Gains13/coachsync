@@ -169,7 +169,7 @@ function LineChart({ entries, metric }: { entries: HistoryEntry[]; metric: Metri
             cy={y(point.value)}
             r={hover === index ? 6 : 4}
             fill="var(--color-accent)"
-            stroke="white"
+            stroke="var(--dm-surface, #fff)"
             strokeWidth="2"
           />
         ))}

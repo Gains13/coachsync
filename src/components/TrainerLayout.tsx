@@ -15,10 +15,12 @@ import {
   Plus,
   Upload,
   Users,
+  UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { logoutUser } from "../lib/authHelpers";
+import ThemeToggle from "./ThemeToggle";
 
 type TrainerMenuItem = {
   to: string;
@@ -44,18 +46,18 @@ const primaryItems: TrainerMenuItem[] = [
     matches: ["/clients/", "/trainer/client-preview/"],
   },
   {
-    to: "/sessions",
-    title: "Sessions",
-    shortTitle: "Sessions",
-    icon: ClipboardPen,
-    matches: ["/sessions/"],
-  },
-  {
     to: "/programming",
     title: "Weekly programming",
     shortTitle: "Program",
     icon: CalendarRange,
     matches: ["/create-program", "/edit-workout/"],
+  },
+  {
+    to: "/classes",
+    title: "Classes",
+    shortTitle: "Classes",
+    icon: UsersRound,
+    matches: ["/classes/"],
   },
   {
     to: "/messages",
@@ -66,6 +68,13 @@ const primaryItems: TrainerMenuItem[] = [
 ];
 
 const toolItems: TrainerMenuItem[] = [
+  {
+    to: "/sessions",
+    title: "Session log",
+    shortTitle: "Sessions",
+    icon: ClipboardPen,
+    matches: ["/sessions/"],
+  },
   { to: "/create-program", title: "Program builder", shortTitle: "Builder", icon: Layers },
   { to: "/training-plans", title: "Training plans", shortTitle: "Plans", icon: CalendarDays },
   { to: "/create-client", title: "Add client", shortTitle: "Add", icon: Plus },
@@ -246,6 +255,8 @@ function TrainerSidebar({
         </p>
         {toolItems.map(renderItem)}
       </nav>
+
+      <ThemeToggle className="mt-4" />
 
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-canvas p-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import TrainerLayout from "../components/TrainerLayout";
 import PageHeader from "../components/ui/PageHeader";
+import AddClientsWithoutApp from "../components/AddClientsWithoutApp";
 
 export default function CreateClient() {
+  const [mode, setMode] = useState<"app" | "none">("app");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [clientId, setClientId] = useState("");
@@ -197,8 +199,34 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
           backTo="/clients"
           backLabel="Clients"
           title="Add client"
-          description="Creates their CoachSync login, assessment and goals. A temporary password is generated for you to send them."
+          description="Add clients who use the app, or ones you manage yourself without it."
         />
+
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-white p-1" role="tablist">
+          {(
+            [
+              ["app", "With app login"],
+              ["none", "Without the app"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              onClick={() => setMode(value)}
+              className={`h-10 rounded-xl text-sm font-bold transition ${
+                mode === value ? "bg-accent text-white" : "text-muted hover:bg-canvas"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "none" ? (
+          <AddClientsWithoutApp />
+        ) : (
 
 
         <form
@@ -377,6 +405,7 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
             {isSaving ? "Creating Client..." : "Create Client Account"}
           </button>
         </form>
+        )}
     </TrainerLayout>
   );
 }

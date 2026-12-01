@@ -1,10 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
-
-function createTemporaryPassword() {
-  const randomPart = Math.random().toString(36).slice(2, 10);
-  const timePart = Date.now().toString(36).slice(-4);
-  return `CoachSync-${randomPart}-${timePart}!`;
-}
+import {
+  NO_LOGIN_BAN,
+  createTemporaryPassword,
+  createUnusablePassword,
+  placeholderEmail,
+  slugClientId,
+  uniqueClientId,
+} from "./_lib/clients.js";
 
 export default async function handler(request, response) {
   if (request.method !== "POST") {
@@ -71,15 +73,16 @@ export default async function handler(request, response) {
       });
     }
 
-    const email = String(request.body?.email || "").trim().toLowerCase();
-    const fullName = String(request.body?.fullName || "").trim();
-    const clientId = String(request.body?.clientId || "").trim().toLowerCase();
+    // "none" = a client the trainer manages without the app: no login, no
+    // email sent, and email/client ID are optional.
+    const appAccess = request.body?.appAccess === "none" ? "none" : "active";
+    const coachingType =
+      request.body?.coachingType === "in_person" ? "in_person" : "online";
+    const withApp = appAccess === "active";
 
-    if (!email) {
-      return response.status(400).json({
-        error: "Client email is required.",
-      });
-    }
+    const fullName = String(request.body?.fullName || "").trim().slice(0, 120);
+    const typedEmail = String(request.body?.email || "").trim().toLowerCase();
+    let clientId = String(request.body?.clientId || "").trim().toLowerCase();
 
     if (!fullName) {
       return response.status(400).json({
@@ -87,24 +90,38 @@ export default async function handler(request, response) {
       });
     }
 
-    if (!clientId) {
+    if (withApp && !typedEmail) {
       return response.status(400).json({
-        error: "Client ID is required.",
+        error: "Client email is required to give them app access.",
       });
     }
 
-    const temporaryPassword = createTemporaryPassword();
+    if (!clientId) {
+      if (withApp) {
+        return response.status(400).json({
+          error: "Client ID is required.",
+        });
+      }
+      clientId = await uniqueClientId(serverSupabase, slugClientId(fullName));
+    }
+
+    const email = typedEmail || placeholderEmail();
+    const temporaryPassword = withApp
+      ? createTemporaryPassword()
+      : createUnusablePassword();
 
     const { data: createdUserData, error: createUserError } =
       await serverSupabase.auth.admin.createUser({
         email,
         password: temporaryPassword,
         email_confirm: true,
+        ...(withApp ? {} : { ban_duration: NO_LOGIN_BAN }),
         user_metadata: {
           full_name: fullName,
           role: "client",
           client_id: clientId,
           must_change_password: true,
+          ...(withApp ? {} : { managed_without_app: true }),
         },
       });
 
@@ -122,12 +139,32 @@ export default async function handler(request, response) {
       });
     }
 
-    const { error: profileError } = await serverSupabase.from("profiles").upsert({
+    let { error: profileError } = await serverSupabase.from("profiles").upsert({
       id: createdUserId,
       full_name: fullName,
       client_id: clientId,
       role: "client",
+      app_access: appAccess,
+      coaching_type: coachingType,
     });
+
+    // A no-app client must be recorded as such, so don't silently drop it.
+    if (profileError && /app_access|coaching_type/.test(profileError.message)) {
+      if (!withApp) {
+        await serverSupabase.auth.admin.deleteUser(createdUserId);
+        return response.status(400).json({
+          error:
+            "Run the latest Supabase migration (managed clients) before adding clients without the app.",
+        });
+      }
+
+      ({ error: profileError } = await serverSupabase.from("profiles").upsert({
+        id: createdUserId,
+        full_name: fullName,
+        client_id: clientId,
+        role: "client",
+      }));
+    }
 
     if (profileError) {
       return response.status(500).json({
@@ -140,8 +177,13 @@ export default async function handler(request, response) {
     return response.status(200).json({
       success: true,
       userId: createdUserId,
-      temporaryPassword,
-      message: `Client account created for ${email}.`,
+      clientId,
+      appAccess,
+      // Never reveal the unusable password of a no-app client.
+      temporaryPassword: withApp ? temporaryPassword : null,
+      message: withApp
+        ? `Client account created for ${email}.`
+        : `${fullName} added. They don't have app access.`,
     });
   } catch (error) {
     return response.status(500).json({

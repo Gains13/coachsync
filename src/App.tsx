@@ -45,6 +45,9 @@ import TrainerSessions from "./pages/TrainerSessions";
 import TrainerSessionLog from "./pages/TrainerSessionLog";
 import TrainerProgramming from "./pages/TrainerProgramming";
 import TrainerRunWorkout from "./pages/TrainerRunWorkout";
+import TrainerClasses from "./pages/TrainerClasses";
+import ClassGroupPage from "./pages/ClassGroupPage";
+import ClassSessionEditor from "./pages/ClassSessionEditor";
 
 type UserRole = "trainer" | "client";
 
@@ -285,6 +288,33 @@ export default function App() {
           element={
             <RequireRole allowedRoles={["trainer"]}>
               <TrainerRunWorkout />
+            </RequireRole>
+          }
+        />
+
+        <Route
+          path="/classes"
+          element={
+            <RequireRole allowedRoles={["trainer"]}>
+              <TrainerClasses />
+            </RequireRole>
+          }
+        />
+
+        <Route
+          path="/classes/group/:groupId"
+          element={
+            <RequireRole allowedRoles={["trainer"]}>
+              <ClassGroupPage />
+            </RequireRole>
+          }
+        />
+
+        <Route
+          path="/classes/session/:sessionId"
+          element={
+            <RequireRole allowedRoles={["trainer"]}>
+              <ClassSessionEditor />
             </RequireRole>
           }
         />

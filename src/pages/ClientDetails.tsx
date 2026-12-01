@@ -3,10 +3,13 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import ProgressionView from "../components/ProgressionView";
 import {
   COACHING_LABELS,
+  loadAppAccess,
   loadCoachingType,
   saveCoachingType,
+  type AppAccess,
   type CoachingType,
 } from "../lib/coaching";
+import AppAccessCard from "../components/AppAccessCard";
 import { supabase } from "../lib/supabaseClient";
 import { Eye, Play } from "lucide-react";
 import ClientLoginActions from "../components/ClientLoginActions";
@@ -126,10 +129,14 @@ export default function ClientDetails() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get("tab") === "progression" ? "progression" : "overview";
   const [coachingType, setCoachingType] = useState<CoachingType>("online");
+  const [appAccess, setAppAccess] = useState<AppAccess>("active");
 
   useEffect(() => {
     loadClientDetails();
-    if (clientUserId) loadCoachingType(clientUserId).then(setCoachingType);
+    if (clientUserId) {
+      loadCoachingType(clientUserId).then(setCoachingType);
+      loadAppAccess(clientUserId).then(setAppAccess);
+    }
   }, [clientUserId]);
 
   async function changeCoachingType(nextType: CoachingType) {
@@ -523,6 +530,13 @@ export default function ClientDetails() {
           }
         />
 
+        <AppAccessCard
+          clientUserId={profile.id}
+          clientName={profile.full_name}
+          appAccess={appAccess}
+          onChange={setAppAccess}
+        />
+
         <div className="mb-4 flex flex-col gap-3 rounded-[18px] border border-line bg-white p-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-muted">Coaching:</span>
@@ -603,7 +617,7 @@ export default function ClientDetails() {
 
             <div className="mt-4 border-t border-line pt-4">
               <h3 className="mb-3 text-sm font-bold">Login & password</h3>
-              <ClientLoginActions client={profile} />
+              {appAccess === "active" && <ClientLoginActions client={profile} />}
             </div>
           </SectionCard>
 

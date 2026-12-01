@@ -13,6 +13,7 @@ type ClientProfile = {
   client_id: string;
   created_at: string;
   setup_complete: boolean | null;
+  app_access?: string | null;
 };
 
 export default function Clients() {
@@ -32,7 +33,7 @@ export default function Clients() {
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, client_id, created_at, setup_complete")
+      .select("*")
       .eq("role", "client")
       .order("created_at", { ascending: false });
 
@@ -140,7 +141,7 @@ export default function Clients() {
   ).length;
 
   const incompleteSetupCount = clients.filter(
-    (client) => client.setup_complete === false
+    (client) => client.setup_complete === false && client.app_access !== "none"
   ).length;
 
   return (
@@ -245,7 +246,13 @@ export default function Clients() {
                     </span>
                   </Link>
 
-                  <SetupBadge setupComplete={client.setup_complete} />
+                  {client.app_access === "none" ? (
+                    <span className="w-fit rounded-full bg-canvas px-2.5 py-1 text-xs font-bold text-muted ring-1 ring-line">
+                      No app · managed by you
+                    </span>
+                  ) : (
+                    <SetupBadge setupComplete={client.setup_complete} />
+                  )}
 
                   <div className="flex items-center gap-2">
                     <Link
@@ -288,9 +295,11 @@ export default function Clients() {
                   </div>
                   </div>
 
-                  <div className="mt-3">
-                    <ClientLoginActions client={client} disabled={isBusy} />
-                  </div>
+                  {client.app_access !== "none" && (
+                    <div className="mt-3">
+                      <ClientLoginActions client={client} disabled={isBusy} />
+                    </div>
+                  )}
                 </li>
               );
             })}

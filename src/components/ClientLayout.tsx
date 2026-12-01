@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
+import ThemeToggle from "./ThemeToggle";
 
 type ClientMenuItem = {
   to: string;
@@ -277,6 +278,8 @@ function ClientSidebar({
         </p>
         {secondaryItems.map(renderItem)}
       </nav>
+
+      <ThemeToggle className="mt-4" />
 
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-canvas p-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink text-xs font-bold text-white">

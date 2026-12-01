@@ -11,6 +11,22 @@
       rel="stylesheet"
     />
     <title>CoachSync</title>
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved theme before the app renders, so there's no flash.
+      (function () {
+        var choice = "system";
+        try {
+          choice = localStorage.getItem("coachsync-theme") || "system";
+        } catch (e) {}
+        var dark =
+          choice === "dark" ||
+          (choice === "system" &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
