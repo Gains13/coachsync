@@ -4,6 +4,9 @@ import { Check, ChevronLeft, ListChecks } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import ClientLayout from "../components/ClientLayout";
 import HoldTimer, { shouldOfferHoldTimer } from "../components/HoldTimer";
+import ExerciseImage from "../components/ExerciseImage";
+import { RpePicker } from "../components/SetLogger";
+import { loadCoachingType } from "../lib/coaching";
 
 const SECTION_ORDER = [
   "Warm-Up",
@@ -36,6 +39,8 @@ type PlanExercise = {
   rest: string;
   video_link: string;
   exercise_order: number;
+  rpe?: string | null;
+  image_url?: string | null;
 };
 
 type PlanWorkout = {
@@ -53,8 +58,13 @@ type LoggedExercise = {
   plannedRest: string;
   plannedWeight: string;
   videoLink: string;
+  // Programmed target RPE and picture (optional: older workouts have none).
+  targetRpe?: string;
+  imageUrl?: string;
   completed: boolean;
   difficulty: string;
+  // How hard it felt, 1-10.
+  rpe?: string;
   notes: string;
 };
 
@@ -859,17 +869,7 @@ export default function StartWorkout({
         `
         id,
         title,
-        client_plan_exercises (
-          id,
-          section,
-          exercise_name,
-          sets,
-          reps,
-          weight,
-          rest,
-          video_link,
-          exercise_order
-        )
+        client_plan_exercises (*)
       `
       )
       .eq("id", workoutId)
@@ -892,9 +892,29 @@ export default function StartWorkout({
       return;
     }
 
-    const sortedExercises = [...(data.client_plan_exercises || [])].sort(
-      (a, b) => a.exercise_order - b.exercise_order
-    );
+    // In-person clients do programmed workouts with their trainer first; the
+    // workout is released to them (and repeatable) once it's been completed.
+    if (!previewMode && !isRepeatMode && (await loadCoachingType(user.id)) === "in_person") {
+      const { data: released } = await supabase
+        .from("workout_submissions")
+        .select("id")
+        .eq("client_user_id", user.id)
+        .eq("workout_id", workoutId)
+        .limit(1)
+        .maybeSingle();
+
+      if (!released) {
+        setErrorMessage(
+          "Your coach will take you through this workout in person. It will appear on your Today page after your session."
+        );
+        setIsLoading(false);
+        return;
+      }
+    }
+
+    const sortedExercises = [
+      ...((data.client_plan_exercises || []) as PlanExercise[]),
+    ].sort((a, b) => a.exercise_order - b.exercise_order);
 
     const freshLoggedExercises: LoggedExercise[] = sortedExercises.map(
       (exercise) => ({
@@ -906,8 +926,11 @@ export default function StartWorkout({
         plannedRest: exercise.rest || "",
         plannedWeight: exercise.weight || "",
         videoLink: exercise.video_link || "",
+        targetRpe: exercise.rpe || "",
+        imageUrl: exercise.image_url || "",
         completed: false,
         difficulty: "",
+        rpe: "",
         notes: "",
       })
     );
@@ -957,6 +980,7 @@ export default function StartWorkout({
           ...freshExercise,
           completed: savedExercise.completed,
           difficulty: savedExercise.difficulty || "",
+          rpe: savedExercise.rpe || "",
           notes: savedExercise.notes || "",
         };
       });
@@ -1110,6 +1134,7 @@ export default function StartWorkout({
         ...exercise,
         completed: false,
         difficulty: "",
+        rpe: "",
         notes: "",
       }))
     );
@@ -1140,6 +1165,14 @@ export default function StartWorkout({
     setSuccessMessage("");
     setErrorMessage(
       previewMode ? "Preview progress was cleared." : "Progress was cleared."
+    );
+  }
+
+  function updateRpe(exerciseIndex: number, value: string) {
+    setLoggedExercises((currentExercises) =>
+      currentExercises.map((exercise, index) =>
+        index === exerciseIndex ? { ...exercise, rpe: value } : exercise
+      )
     );
   }
 
@@ -1548,11 +1581,19 @@ export default function StartWorkout({
       completed: exercise.completed,
       difficulty: exercise.difficulty,
       notes: exercise.notes,
+      rpe: exercise.rpe || "",
     }));
 
-    const { error: exercisesError } = await supabase
+    let { error: exercisesError } = await supabase
       .from("workout_submission_exercises")
       .insert(exerciseRows);
+
+    // Before the programming migration runs there is no rpe column.
+    if (exercisesError && /rpe/.test(exercisesError.message)) {
+      ({ error: exercisesError } = await supabase
+        .from("workout_submission_exercises")
+        .insert(exerciseRows.map(({ rpe: _rpe, ...rest }) => rest)));
+    }
 
     if (exercisesError) {
       console.error(exercisesError);
@@ -2410,6 +2451,13 @@ export default function StartWorkout({
 
             <section className="overflow-hidden rounded-[18px] border border-line bg-white">
               <div className="p-5">
+                <ExerciseImage
+                  key={activeExercise.exerciseId}
+                  name={activeExercise.exerciseName}
+                  imageUrl={activeExercise.imageUrl}
+                  size="lg"
+                  className="mb-4 max-h-64"
+                />
                 <h1 className="break-words text-3xl font-bold leading-tight text-ink">
                   {activeExercise.exerciseName || "Unnamed Exercise"}
                 </h1>
@@ -2439,6 +2487,7 @@ export default function StartWorkout({
                   {[
                     ["Reps / Time", activeExercise.plannedReps || "N/A"],
                     ["Weight", activeExercise.plannedWeight],
+                    ["Target RPE", activeExercise.targetRpe || ""],
                     ["Rest", activeExercise.plannedRest || "60 sec"],
                   ]
                     .filter(([, value]) => value)
@@ -2551,6 +2600,14 @@ export default function StartWorkout({
                     </div>
                   </div>
                 )}
+
+                <div className="mt-5 rounded-2xl border border-line p-4">
+                  <RpePicker
+                    value={activeExercise.rpe || ""}
+                    target={activeExercise.targetRpe}
+                    onChange={(value) => updateRpe(activeOriginalIndex, value)}
+                  />
+                </div>
 
                 <div className="mt-4 flex gap-3">
                   {activeExercise.videoLink && (

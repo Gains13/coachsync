@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { supabase } from "../lib/supabaseClient";
 import TrainerLayout from "../components/TrainerLayout";
 import VideoLinkInput from "../components/VideoLinkInput";
+import ExerciseImageField from "../components/ExerciseImageField";
 import PageHeader from "../components/ui/PageHeader";
 import { btnGhost } from "../components/ui/styles";
 
@@ -67,6 +68,7 @@ type ExerciseLibraryItem = {
   default_section: string | null;
   movement_pattern: string | null;
   default_sets: string | null;
+  image_url?: string | null;
   default_reps: string | null;
   default_weight: string | null;
   default_rest: string | null;
@@ -88,6 +90,9 @@ type ExerciseForm = {
   rest: string;
   videoLink: string;
   trainerNotes: string;
+  // Target RPE (1-10) and a custom picture; both optional.
+  rpe?: string;
+  imageUrl?: string;
 };
 
 type WorkoutForm = {
@@ -121,6 +126,8 @@ type ExistingExercise = {
   rest: string;
   video_link: string;
   trainer_notes?: string | null;
+  rpe?: string | null;
+  image_url?: string | null;
   exercise_order: number;
 };
 
@@ -701,7 +708,7 @@ export default function CreateProgram() {
     const { data, error } = await supabase
       .from("exercise_library")
       .select(
-        "id, exercise_name, default_section, movement_pattern, default_sets, default_reps, default_weight, default_rest, video_link, trainer_notes, tags"
+        "*"
       )
       .order("exercise_name", { ascending: true });
 
@@ -1196,6 +1203,8 @@ export default function CreateProgram() {
               rest: exercise.rest || "",
               videoLink: exercise.video_link || "",
               trainerNotes: exercise.trainer_notes || "",
+              rpe: exercise.rpe || "",
+              imageUrl: exercise.image_url || "",
             }))
           : [blankExercise()],
     };
@@ -1382,6 +1391,7 @@ export default function CreateProgram() {
               videoLink: libraryExercise.video_link ?? "",
               trainerNotes:
                 libraryExercise.trainer_notes || exercise.trainerNotes,
+              imageUrl: libraryExercise.image_url || exercise.imageUrl || "",
             };
           }),
         };
@@ -1412,6 +1422,7 @@ export default function CreateProgram() {
       default_rest: exercise.rest.trim(),
       video_link: exercise.videoLink.trim(),
       trainer_notes: exercise.trainerNotes.trim(),
+      ...(exercise.imageUrl?.trim() ? { image_url: exercise.imageUrl.trim() } : {}),
       movement_pattern: "",
       tags: [],
     });
@@ -1617,6 +1628,8 @@ export default function CreateProgram() {
                     rest: exercise.rest || "",
                     videoLink: exercise.videoLink || "",
                     trainerNotes: exercise.trainerNotes || "",
+                    rpe: exercise.rpe || "",
+                    imageUrl: exercise.imageUrl || "",
                   }))
                 : [blankExercise()],
           }))
@@ -1906,11 +1919,22 @@ export default function CreateProgram() {
         video_link: exercise.videoLink,
         trainer_notes: exercise.trainerNotes,
         exercise_order: exerciseIndex + 1,
+        rpe: (exercise.rpe || "").trim() || null,
+        image_url: (exercise.imageUrl || "").trim() || null,
       }));
 
-      const { error: exerciseError } = await supabase
+      let { error: exerciseError } = await supabase
         .from("client_plan_exercises")
         .insert(exerciseRows);
+
+      // Before the programming migration runs these columns don't exist.
+      if (exerciseError && /rpe|image_url/.test(exerciseError.message)) {
+        ({ error: exerciseError } = await supabase
+          .from("client_plan_exercises")
+          .insert(
+            exerciseRows.map(({ rpe: _rpe, image_url: _image, ...rest }) => rest)
+          ));
+      }
 
       if (exerciseError) {
         console.error(exerciseError);
@@ -3239,6 +3263,36 @@ function SortableExerciseCard({
               }
               placeholder="30-60 sec"
             />
+
+            <div>
+              <label className="mb-2 block text-sm font-bold text-ink/80">
+                Target RPE
+              </label>
+              <select
+                value={exercise.rpe || ""}
+                onChange={(event) =>
+                  updateExercise(workoutIndex, exerciseIndex, "rpe", event.target.value)
+                }
+                className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none focus:border-accent/40 focus:ring-4 focus:ring-line"
+              >
+                <option value="">No target</option>
+                {["5", "6", "6-7", "7", "7-8", "8", "8-9", "9", "10"].map((option) => (
+                  <option key={option} value={option}>
+                    RPE {option}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <ExerciseImageField
+                exerciseName={exercise.exerciseName}
+                value={exercise.imageUrl || ""}
+                onChange={(value) =>
+                  updateExercise(workoutIndex, exerciseIndex, "imageUrl", value)
+                }
+              />
+            </div>
 
             <div className="md:col-span-3">
               <VideoLinkInput

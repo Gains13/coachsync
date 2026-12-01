@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import ClientLayout from "../components/ClientLayout";
 import TrainerLayout from "../components/TrainerLayout";
+import ExerciseImage from "../components/ExerciseImage";
 
 type SubmissionExercise = {
   id: string;
@@ -14,6 +15,9 @@ type SubmissionExercise = {
   completed: boolean;
   difficulty: string;
   notes: string;
+  rpe?: string | null;
+  logged_sets?: { weight?: string; reps?: string; rpe?: string; done?: boolean }[] | null;
+  exercise_order?: number | null;
 };
 
 type SubmittedWorkout = {
@@ -123,17 +127,7 @@ export default function CompletedWorkout() {
         pain_level,
         pain_exercise,
         pain_notes,
-        workout_submission_exercises (
-          id,
-          exercise_name,
-          planned_sets,
-          planned_reps,
-          planned_weight,
-          planned_rest,
-          completed,
-          difficulty,
-          notes
-        )
+        workout_submission_exercises (*)
       `
       )
       .eq("id", submissionId)
@@ -307,7 +301,9 @@ ${trainerResponse.trim()}`;
     );
   }
 
-  const exercises = workout.workout_submission_exercises || [];
+  const exercises = [...(workout.workout_submission_exercises || [])].sort(
+    (a, b) => (a.exercise_order || 0) - (b.exercise_order || 0)
+  );
 
   const completedCount = exercises.filter(
     (exercise) => exercise.completed
@@ -563,9 +559,12 @@ ${trainerResponse.trim()}`;
                     Exercise {index + 1}
                   </p>
 
-                  <h2 className="mt-2 text-lg font-bold text-ink sm:text-xl">
-                    {exercise.exercise_name}
-                  </h2>
+                  <div className="mt-2 flex items-center gap-3">
+                    <ExerciseImage name={exercise.exercise_name} size="sm" />
+                    <h2 className="text-lg font-bold text-ink sm:text-xl">
+                      {exercise.exercise_name}
+                    </h2>
+                  </div>
 
                   <p className="mt-2 text-sm leading-6 text-muted">
                     {exercise.planned_sets || "N/A"} sets x{" "}
@@ -586,7 +585,35 @@ ${trainerResponse.trim()}`;
                 </span>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              {(exercise.logged_sets || []).length > 0 && (
+                <div className="mb-4 overflow-x-auto rounded-2xl border border-line bg-white">
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-xs uppercase tracking-wide text-muted">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">Set</th>
+                        <th className="px-3 py-2 font-semibold">Weight</th>
+                        <th className="px-3 py-2 font-semibold">Reps</th>
+                        <th className="px-3 py-2 font-semibold">RPE</th>
+                        <th className="px-3 py-2 font-semibold">Done</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {(exercise.logged_sets || []).map((set, setIndex) => (
+                        <tr key={setIndex} className={set.done ? "" : "text-muted"}>
+                          <td className="px-3 py-2 font-bold">{setIndex + 1}</td>
+                          <td className="px-3 py-2 tabular-nums">{set.weight || "—"}</td>
+                          <td className="px-3 py-2 tabular-nums">{set.reps || "—"}</td>
+                          <td className="px-3 py-2 tabular-nums">{set.rpe || "—"}</td>
+                          <td className="px-3 py-2">{set.done ? "✓" : "–"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="grid gap-4 md:grid-cols-3">
+                <InfoBox label="RPE" value={exercise.rpe || "Not recorded"} />
                 <InfoBox
                   label="Difficulty"
                   value={exercise.difficulty || "Not selected"}

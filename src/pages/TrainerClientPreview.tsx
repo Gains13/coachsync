@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import ClientDashboard from "./ClientDashboard";
 import StartWorkout from "./StartWorkout";
+import ProgressionView from "../components/ProgressionView";
+import { loadCoachingType, type CoachingType } from "../lib/coaching";
 
 type Profile = {
   id: string;
@@ -577,83 +579,14 @@ function MessagesPreview({ clientUserId }: { clientUserId: string }) {
 }
 
 function ProgressPreview({ clientUserId }: { clientUserId: string }) {
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [coachingType, setCoachingType] = useState<CoachingType>("online");
 
   useEffect(() => {
-    load();
+    loadCoachingType(clientUserId).then(setCoachingType);
   }, [clientUserId]);
 
-  async function load() {
-    setLoading(true);
-    const { data } = await supabase
-      .from("workout_submissions")
-      .select("id, workout_title, submitted_at, workout_submission_exercises(*)")
-      .eq("client_user_id", clientUserId)
-      .order("submitted_at", { ascending: false });
-    setSubmissions((data || []) as Submission[]);
-    setLoading(false);
-  }
-
-  const exerciseRows = useMemo(() => {
-    const map = new Map<string, { name: string; entries: number; bestWeight: number; totalVolume: number }>();
-
-    submissions.forEach((submission) => {
-      (submission.workout_submission_exercises || []).forEach((exercise) => {
-        const name = exercise.exercise_name || exercise.name || "Unnamed Exercise";
-        const weight = numberValue(exercise.weight ?? exercise.planned_weight);
-        const sets = numberValue(exercise.sets ?? exercise.planned_sets);
-        const reps = numberValue(exercise.reps ?? exercise.planned_reps);
-        const volume = weight * sets * reps;
-        const current = map.get(name) || { name, entries: 0, bestWeight: 0, totalVolume: 0 };
-        map.set(name, {
-          name,
-          entries: current.entries + 1,
-          bestWeight: Math.max(current.bestWeight, weight),
-          totalVolume: current.totalVolume + volume,
-        });
-      });
-    });
-
-    return Array.from(map.values()).sort((a, b) => b.totalVolume - a.totalVolume);
-  }, [submissions]);
-
-  if (loading) return <LoadingCard text="Loading progress..." />;
-
-  return (
-    <div className="space-y-5">
-      <Hero title="Progress" subtitle={`${submissions.length} completed workouts • ${exerciseRows.length} tracked exercises`} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Workouts" value={`${submissions.length}`} />
-        <Stat label="Exercises" value={`${exerciseRows.length}`} />
-        <Stat label="Total Entries" value={`${exerciseRows.reduce((sum, x) => sum + x.entries, 0)}`} />
-      </div>
-
-      <section className="rounded-[18px] border border-line bg-white p-5 ">
-        <h2 className="text-xl font-bold">Exercise Progress</h2>
-        <div className="mt-4 space-y-3">
-          {exerciseRows.length === 0 ? (
-            <p className="text-sm text-muted">No progress data yet.</p>
-          ) : (
-            exerciseRows.map((row) => (
-              <div key={row.name} className="rounded-2xl border border-line bg-canvas p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold">{row.name}</p>
-                    <p className="mt-1 text-xs text-muted">{row.entries} logged entries</p>
-                  </div>
-                  <div className="text-right text-sm">
-                    <p className="font-bold text-accent">Best weight: {row.bestWeight || "—"}</p>
-                    <p className="text-muted">Volume: {Math.round(row.totalVolume)}</p>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
-    </div>
-  );
+  // Same view the client sees on their Plan & progression tab.
+  return <ProgressionView clientUserId={clientUserId} audience="client" coachingType={coachingType} />;
 }
 
 function SettingsPreview({ profile }: { profile: Profile }) {
@@ -793,15 +726,6 @@ function Hero({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-canvas p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-2 text-xl font-bold text-ink">{value}</p>
-    </div>
-  );
-}
-
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -868,11 +792,4 @@ function formatDateTime(value?: string | null) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Date not recorded";
   return date.toLocaleString();
-}
-
-function numberValue(value: unknown) {
-  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  if (typeof value !== "string") return 0;
-  const match = value.replace(/,/g, "").match(/-?\d+(\.\d+)?/);
-  return match ? Number(match[0]) || 0 : 0;
 }

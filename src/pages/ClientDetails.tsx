@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import ProgressionView from "../components/ProgressionView";
+import {
+  COACHING_LABELS,
+  loadCoachingType,
+  saveCoachingType,
+  type CoachingType,
+} from "../lib/coaching";
 import { supabase } from "../lib/supabaseClient";
 import { Eye, Play } from "lucide-react";
 import ClientLoginActions from "../components/ClientLoginActions";
@@ -116,10 +123,25 @@ export default function ClientDetails() {
   const [editingExercise, setEditingExercise] =
     useState<EditingExercise | null>(null);
   const [markingWorkoutId, setMarkingWorkoutId] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "progression" ? "progression" : "overview";
+  const [coachingType, setCoachingType] = useState<CoachingType>("online");
 
   useEffect(() => {
     loadClientDetails();
+    if (clientUserId) loadCoachingType(clientUserId).then(setCoachingType);
   }, [clientUserId]);
+
+  async function changeCoachingType(nextType: CoachingType) {
+    if (!clientUserId || nextType === coachingType) return;
+    const saveError = await saveCoachingType(clientUserId, nextType);
+    if (saveError) {
+      setStatusMessage(saveError);
+      return;
+    }
+    setCoachingType(nextType);
+    setStatusMessage(`Switched to ${COACHING_LABELS[nextType].toLowerCase()} coaching.`);
+  }
 
   async function loadClientDetails() {
     setIsLoading(true);
@@ -501,6 +523,59 @@ export default function ClientDetails() {
           }
         />
 
+        <div className="mb-4 flex flex-col gap-3 rounded-[18px] border border-line bg-white p-3 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-muted">Coaching:</span>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1" role="radiogroup" aria-label="Coaching type">
+              {(["online", "in_person"] as CoachingType[]).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  role="radio"
+                  aria-checked={coachingType === type}
+                  onClick={() => changeCoachingType(type)}
+                  className={`h-8 rounded-lg px-3 text-sm font-bold transition ${
+                    coachingType === type ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {COACHING_LABELS[type]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="flex-1 text-xs text-muted">
+            {coachingType === "in_person"
+              ? "Programmed workouts stay hidden from them until you run and complete each one in a session."
+              : "They see unlocked workouts in their app as soon as you program them."}
+          </p>
+        </div>
+
+        <div className="mb-4 flex gap-1 border-b border-line" role="tablist">
+          {(
+            [
+              ["overview", "Overview & program"],
+              ["progression", "Plan & progression"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              onClick={() => setSearchParams(value === "overview" ? {} : { tab: value }, { replace: true })}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-bold transition ${
+                tab === value ? "border-accent text-accent" : "border-transparent text-muted hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "progression" ? (
+          <ProgressionView clientUserId={profile.id} audience="trainer" coachingType={coachingType} />
+        ) : (
+        <>
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
             title="Submitted workouts"
@@ -1055,6 +1130,8 @@ export default function ClientDetails() {
             )}
           </SectionCard>
         </div>
+        </>
+        )}
     </TrainerLayout>
   );
 }

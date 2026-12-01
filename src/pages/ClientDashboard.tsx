@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { Check, Eye, MessageCircle, Play, Plus, PersonStanding, Repeat2 } from "lucide-react";
 import { loadLatestSessionForClient, startOfWeek, type Session } from "../lib/sessions";
+import { loadCoachingType } from "../lib/coaching";
 import ClientLayout from "../components/ClientLayout";
 
 type ClientData = {
@@ -58,6 +59,13 @@ type SubmissionRow = {
   workout_id: string | null;
 };
 
+type ReleasedWorkout = {
+  id: string;
+  workout_id: string;
+  workout_title: string | null;
+  submitted_at: string;
+};
+
 function getInitials(name: string) {
   const parts = name.trim().split(" ").filter(Boolean);
 
@@ -99,6 +107,8 @@ export default function ClientDashboard({
   const [weeklyWorkoutCompleted, setWeeklyWorkoutCompleted] = useState(0);
 
   const [latestSession, setLatestSession] = useState<Session | null>(null);
+  const [inPerson, setInPerson] = useState(false);
+  const [releasedWorkout, setReleasedWorkout] = useState<ReleasedWorkout | null>(null);
   const [sessionRepeatsThisWeek, setSessionRepeatsThisWeek] = useState(0);
 
   const [loading, setLoading] = useState(true);
@@ -250,7 +260,40 @@ export default function ClientDashboard({
         .filter(Boolean) as string[]
     );
 
-    const unlockedWeeks = weeks.filter((week) => week.status !== "locked");
+    // In-person clients only see a programmed workout once it has been
+    // completed with their trainer; everything else stays hidden.
+    const coaching = await loadCoachingType(userId);
+    const isInPerson = coaching === "in_person";
+    setInPerson(isInPerson);
+
+    const unlockedWeeks = weeks
+      .filter((week) => week.status !== "locked")
+      .map((week) =>
+        isInPerson
+          ? {
+              ...week,
+              client_plan_workouts: (week.client_plan_workouts || []).filter((workout) =>
+                submittedWorkoutIds.has(workout.id)
+              ),
+            }
+          : week
+      )
+      .filter((week) => !isInPerson || week.client_plan_workouts.length > 0);
+
+    if (isInPerson) {
+      const { data: released } = await supabase
+        .from("workout_submissions")
+        .select("id, workout_id, workout_title, submitted_at")
+        .eq("client_user_id", userId)
+        .eq("source_type", "program")
+        .not("workout_id", "is", null)
+        .order("submitted_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      setReleasedWorkout((released as ReleasedWorkout | null) || null);
+    } else {
+      setReleasedWorkout(null);
+    }
 
     const allAvailableWorkouts = unlockedWeeks.flatMap((week) =>
       [...(week.client_plan_workouts || [])]
@@ -562,7 +605,54 @@ export default function ClientDashboard({
 
       {/* Next up + this week */}
       <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
-        {!nextWorkout && latestSession ? (
+        {inPerson ? (
+          <section className="rounded-[22px] bg-ink p-5 text-white sm:p-7">
+            <span className="rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-ink">
+              Coached in person
+            </span>
+            <h2 className="mt-4 break-words font-display text-[26px] font-extrabold leading-tight tracking-tight sm:text-4xl">
+              {releasedWorkout
+                ? releasedWorkout.workout_title || "Your last session"
+                : "Your workouts start with your coach"}
+            </h2>
+            <p className="mt-1.5 text-sm text-white/65">
+              {releasedWorkout
+                ? `Done with your coach ${new Date(releasedWorkout.submitted_at).toLocaleDateString(undefined, {
+                    weekday: "long",
+                    month: "short",
+                    day: "numeric",
+                  })}. Review your numbers or repeat it on your own.`
+                : "Each workout shows up here after your session, with the weights you lifted."}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-6">
+              {releasedWorkout ? (
+                <>
+                  <Link
+                    to={previewHref(`/workout-history/${releasedWorkout.id}`)}
+                    className="flex h-12 flex-1 items-center justify-center rounded-xl bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-dark sm:flex-none"
+                  >
+                    View session
+                  </Link>
+                  {!previewMode && (
+                    <Link
+                      to={`/start-workout?workoutId=${releasedWorkout.workout_id}&repeat=true&sourceSubmissionId=${releasedWorkout.id}`}
+                      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 px-5 text-sm font-semibold text-white transition hover:bg-white/5 sm:flex-none"
+                    >
+                      <Repeat2 className="h-4 w-4" /> Repeat on my own
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <Link
+                  to={previewHref("/client-log-activity")}
+                  className="flex h-12 flex-1 items-center justify-center rounded-xl bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-dark sm:flex-none"
+                >
+                  Log your own workout
+                </Link>
+              )}
+            </div>
+          </section>
+        ) : !nextWorkout && latestSession ? (
           <SessionCard
             session={latestSession}
             repeatsThisWeek={sessionRepeatsThisWeek}

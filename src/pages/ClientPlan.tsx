@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Repeat2 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import ClientLayout from "../components/ClientLayout";
+import { loadCoachingType } from "../lib/coaching";
 
 type CompletedSubmission = {
   id: string;
@@ -56,6 +57,7 @@ export default function ClientPlan() {
   const [isLoadingProgram, setIsLoadingProgram] = useState(true);
   const [statusMessage, setStatusMessage] = useState("");
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [inPerson, setInPerson] = useState(false);
 
   useEffect(() => {
     loadPlanData();
@@ -183,7 +185,33 @@ export default function ClientPlan() {
       return;
     }
 
-    setAssignedWeeks((programData || []) as PlanWeek[]);
+    // In-person clients only see workouts their trainer has completed with them.
+    const coaching = await loadCoachingType(user.id);
+    const isInPerson = coaching === "in_person";
+    setInPerson(isInPerson);
+
+    const released = new Set(
+      ((completedData || []) as CompletedSubmission[])
+        .map((submission) => submission.workout_id)
+        .filter(Boolean)
+    );
+
+    const weeks = ((programData || []) as PlanWeek[])
+      .map((week) =>
+        isInPerson
+          ? {
+              ...week,
+              // Released workouts are always viewable, whatever the week lock.
+              status: "unlocked",
+              client_plan_workouts: (week.client_plan_workouts || []).filter((workout) =>
+                released.has(workout.id)
+              ),
+            }
+          : week
+      )
+      .filter((week) => !isInPerson || week.client_plan_workouts.length > 0);
+
+    setAssignedWeeks(weeks);
     setIsLoadingProgram(false);
   }
 
@@ -216,8 +244,11 @@ export default function ClientPlan() {
   }
 
   const activeAssignedWeeks = useMemo(() => {
+    // In-person clients only ever hold released (completed) workouts, so show
+    // them all, newest week first, to review or repeat.
+    if (inPerson) return assignedWeeks;
     return assignedWeeks.filter((week) => !isWeekCompleted(week));
-  }, [assignedWeeks, completedWorkoutIds]);
+  }, [assignedWeeks, completedWorkoutIds, inPerson]);
 
   const completedWeekCount = useMemo(() => {
     return assignedWeeks.filter((week) => isWeekCompleted(week)).length;
@@ -225,12 +256,13 @@ export default function ClientPlan() {
 
   const sortedActiveWeeks = useMemo(() => {
     return [...activeAssignedWeeks].sort((a, b) => {
+      if (inPerson) return b.week_number - a.week_number;
       if (a.status === "locked" && b.status !== "locked") return 1;
       if (a.status !== "locked" && b.status === "locked") return -1;
 
       return a.week_number - b.week_number;
     });
-  }, [activeAssignedWeeks]);
+  }, [activeAssignedWeeks, inPerson]);
 
   const nextAssignedWorkout = useMemo(() => {
     const availableWorkouts = sortedActiveWeeks
@@ -257,6 +289,17 @@ export default function ClientPlan() {
 
   return (
     <ClientLayout unreadMessages={unreadMessages}>
+      {inPerson && (
+        <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+          Your coach runs your plan with you in person. Each workout appears
+          here after your session, with what you lifted, so you can review it
+          or repeat it on your own. See your trends on{" "}
+          <Link to="/client-progress" className="font-bold underline">
+            Plan &amp; progression
+          </Link>
+          .
+        </p>
+      )}
       <section className="mb-4 sm:mb-6">
         <div className="mb-4">
           <p className="text-sm text-muted">

@@ -1,6 +1,33 @@
 import { requireTrainer, supabaseAdmin } from "./_lib/trainer.js";
 
 const TRAINER_NOTE = "Marked complete by your trainer.";
+const SESSION_NOTE = "Completed in person with your trainer.";
+
+const text = (value, max = 500) => String(value ?? "").trim().slice(0, max);
+
+// Validates the trainer's live session log. Returns null when none was sent.
+function cleanSessionLog(loggedExercises) {
+  if (!Array.isArray(loggedExercises) || loggedExercises.length === 0) return null;
+
+  return loggedExercises
+    .slice(0, 60)
+    .map((exercise) => ({
+      exerciseId: text(exercise?.exerciseId, 64),
+      exerciseName: text(exercise?.exerciseName, 200),
+      plannedSets: text(exercise?.plannedSets, 50),
+      plannedReps: text(exercise?.plannedReps, 50),
+      plannedWeight: text(exercise?.plannedWeight, 50),
+      plannedRest: text(exercise?.plannedRest, 50),
+      notes: text(exercise?.notes),
+      sets: (Array.isArray(exercise?.sets) ? exercise.sets : []).slice(0, 30).map((set) => ({
+        weight: text(set?.weight, 30),
+        reps: text(set?.reps, 30),
+        rpe: text(set?.rpe, 5),
+        done: !!set?.done,
+      })),
+    }))
+    .filter((exercise) => exercise.exerciseName);
+}
 
 function fromPlanExercise(exercise) {
   return {
@@ -100,6 +127,9 @@ export default async function handler(req, res) {
       workoutId,
       historicalWorkoutId,
       incompleteExerciseIds = [],
+      // Optional: what the trainer logged live in an in-person session.
+      loggedExercises,
+      sessionNotes,
     } = req.body || {};
 
     if (!clientUserId || (!workoutId && !historicalWorkoutId)) {
@@ -132,7 +162,10 @@ export default async function handler(req, res) {
     if (draftError) return res.status(400).json({ error: draftError.message });
 
     const draftExercises = draft?.draft_data?.loggedExercises || [];
-    const exercises = draftExercises.length
+    const sessionLog = cleanSessionLog(loggedExercises);
+    const exercises = sessionLog
+      ? sessionLog
+      : draftExercises.length
       ? draftExercises
       : target.planExercises;
 
@@ -152,11 +185,11 @@ export default async function handler(req, res) {
         ...target.submission,
         client_user_id: clientUserId,
         workout_title: target.title,
-        notes: [draft?.workout_notes?.trim(), TRAINER_NOTE]
-          .filter(Boolean)
-          .join("\n\n"),
+        notes: sessionLog
+          ? [text(sessionNotes, 2000), SESSION_NOTE].filter(Boolean).join("\n\n")
+          : [draft?.workout_notes?.trim(), TRAINER_NOTE].filter(Boolean).join("\n\n"),
         // Date it when the client last trained, not when the trainer caught it.
-        ...(hasProgress ? { submitted_at: draft.updated_at } : {}),
+        ...(hasProgress && !sessionLog ? { submitted_at: draft.updated_at } : {}),
         pain_reported: painReported,
         pain_location: painReported
           ? draft.draft_data.painLocation?.trim() || null
@@ -181,10 +214,26 @@ export default async function handler(req, res) {
 
     const incomplete = new Set(incompleteExerciseIds);
 
-    const { error: exercisesError } = await supabaseAdmin
-      .from("workout_submission_exercises")
-      .insert(
-        exercises.map((exercise) => ({
+    const rows = sessionLog
+      ? sessionLog.map((exercise, index) => {
+          const done = exercise.sets.filter((set) => set.done);
+          const rpes = done.map((set) => Number(set.rpe)).filter((value) => value > 0);
+          return {
+            submission_id: submission.id,
+            exercise_name: exercise.exerciseName,
+            planned_sets: exercise.plannedSets,
+            planned_reps: exercise.plannedReps,
+            planned_weight: exercise.plannedWeight,
+            planned_rest: exercise.plannedRest,
+            completed: done.length > 0,
+            difficulty: "",
+            notes: exercise.notes,
+            logged_sets: exercise.sets,
+            exercise_order: index + 1,
+            rpe: rpes.length ? String(Math.max(...rpes)) : "",
+          };
+        })
+      : exercises.map((exercise) => ({
           submission_id: submission.id,
           exercise_name: exercise.exerciseName,
           planned_sets: exercise.plannedSets,
@@ -194,8 +243,18 @@ export default async function handler(req, res) {
           completed: !incomplete.has(exercise.exerciseId),
           difficulty: exercise.difficulty || "",
           notes: exercise.notes || "",
-        }))
-      );
+        }));
+
+    let { error: exercisesError } = await supabaseAdmin
+      .from("workout_submission_exercises")
+      .insert(rows);
+
+    // Before the programming migration runs there is no rpe column.
+    if (exercisesError && sessionLog && /rpe/.test(exercisesError.message)) {
+      ({ error: exercisesError } = await supabaseAdmin
+        .from("workout_submission_exercises")
+        .insert(rows.map(({ rpe: _rpe, ...rest }) => rest)));
+    }
 
     if (exercisesError) {
       await supabaseAdmin

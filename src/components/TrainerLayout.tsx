@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import {
   BookOpen,
   CalendarDays,
+  CalendarRange,
   ClipboardPen,
   Clock,
   Dumbbell,
@@ -50,11 +51,11 @@ const primaryItems: TrainerMenuItem[] = [
     matches: ["/sessions/"],
   },
   {
-    to: "/create-program",
-    title: "Create program",
+    to: "/programming",
+    title: "Weekly programming",
     shortTitle: "Program",
-    icon: Layers,
-    matches: ["/edit-workout/"],
+    icon: CalendarRange,
+    matches: ["/create-program", "/edit-workout/"],
   },
   {
     to: "/messages",
@@ -65,6 +66,7 @@ const primaryItems: TrainerMenuItem[] = [
 ];
 
 const toolItems: TrainerMenuItem[] = [
+  { to: "/create-program", title: "Program builder", shortTitle: "Builder", icon: Layers },
   { to: "/training-plans", title: "Training plans", shortTitle: "Plans", icon: CalendarDays },
   { to: "/create-client", title: "Add client", shortTitle: "Add", icon: Plus },
   { to: "/import-program", title: "Import notes", shortTitle: "Import", icon: Upload },

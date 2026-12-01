@@ -46,7 +46,7 @@ const primaryItems: ClientMenuItem[] = [
   },
   {
     to: "/client-progress",
-    title: "Progress",
+    title: "Plan & progression",
     shortTitle: "Progress",
     icon: ChartNoAxesColumn,
   },
@@ -59,7 +59,7 @@ const primaryItems: ClientMenuItem[] = [
 ];
 
 const secondaryItems: ClientMenuItem[] = [
-  { to: "/client-log-activity", title: "Log activity", shortTitle: "Log", icon: Plus },
+  { to: "/client-log-activity", title: "Log a workout", shortTitle: "Log", icon: Plus },
   { to: "/client-goals", title: "Goals", shortTitle: "Goals", icon: Target },
   {
     to: "/client-assessment",

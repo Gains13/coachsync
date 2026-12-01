@@ -15,6 +15,8 @@ export const SESSION_SECTIONS = [
 export type LoggedSet = {
   weight: string;
   reps: string;
+  // Rate of perceived exertion, 1-10. Optional: older rows have none.
+  rpe?: string;
   done: boolean;
 };
 
@@ -122,6 +124,7 @@ function rowToExercise(row: SessionExerciseRow): SessionExercise {
       ? logged.map((set) => ({
           weight: set.weight || "",
           reps: set.reps || "",
+          rpe: set.rpe || "",
           done: !!set.done,
         }))
       : Array.from({ length: fallbackCount }, () => ({

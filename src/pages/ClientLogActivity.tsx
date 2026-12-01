@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import ClientLayout from "../components/ClientLayout";
+import PersonalWorkoutLogger from "../components/PersonalWorkoutLogger";
 
 type PersonalExercise = {
   exerciseName: string;
@@ -23,6 +25,10 @@ const emptyExercise: PersonalExercise = {
 };
 
 export default function ClientLogActivity() {
+  const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<"workout" | "activity">(
+    searchParams.get("mode") === "activity" ? "activity" : "workout"
+  );
   const [clientUserId, setClientUserId] = useState("");
   const [unreadMessages, setUnreadMessages] = useState(0);
 
@@ -236,6 +242,49 @@ export default function ClientLogActivity() {
     );
   }
 
+  const modeToggle = (
+    <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-white p-1" role="tablist">
+      {(
+        [
+          ["workout", "Strength workout"],
+          ["activity", "Other activity"],
+        ] as const
+      ).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          role="tab"
+          aria-selected={mode === value}
+          onClick={() => setMode(value)}
+          className={`h-10 rounded-xl text-sm font-bold transition ${
+            mode === value ? "bg-accent text-white" : "text-muted hover:bg-canvas"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === "workout") {
+    return (
+      <ClientLayout unreadMessages={unreadMessages}>
+        <div className="mb-4">
+          <p className="text-sm text-muted">Train on your own</p>
+          <h1 className="break-words text-2xl font-bold leading-tight tracking-tight sm:text-[30px]">
+            Log a workout
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
+            Track every set's weight, reps and RPE. Your coach sees it, and it
+            feeds your progression.
+          </p>
+        </div>
+        {modeToggle}
+        <PersonalWorkoutLogger clientUserId={clientUserId} />
+      </ClientLayout>
+    );
+  }
+
   return (
     <ClientLayout unreadMessages={unreadMessages}>
       <section className="mb-4 sm:mb-6">
@@ -249,10 +298,12 @@ export default function ClientLogActivity() {
           </h1>
 
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-            Record a hike, bike ride, walk, gym workout, home workout, or any
-            extra training you completed on your own.
+            Record a hike, bike ride, walk, class, or any other activity you
+            did on your own.
           </p>
         </div>
+
+        {modeToggle}
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
           <SummaryCard title="Type" value={activityType || "Not set"} />
