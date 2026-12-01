@@ -131,7 +131,7 @@ export default function AppAccessCard({
           className="h-11 min-w-0 flex-1 rounded-xl border border-line px-3 text-sm outline-none focus:border-accent/40"
         />
         <button type="button" onClick={grant} disabled={isSaving || !email.trim()} className={btnPrimary}>
-          {isSaving ? "Setting up..." : "Give app access"}
+          {isSaving ? "Setting up..." : "Send app login"}
         </button>
       </div>
       {error && <p className="mt-2 text-sm font-semibold text-red-700">{error}</p>}

@@ -75,11 +75,11 @@ export default function AddClientsWithoutApp() {
 
   return (
     <section className={`${card} p-4 sm:p-6`}>
-      <h2 className="font-display text-xl font-bold text-ink">Add clients without the app</h2>
+      <h2 className="font-display text-xl font-bold text-ink">Add several clients</h2>
       <p className="mt-1 text-sm leading-6 text-muted">
-        For clients you program and track yourself. They get a full client record (plans,
-        sessions, progression) but no login and no emails. You can give any of them app
-        access later from their client page.
+        Paste your list. Each gets a full client record (plans, sessions, progression) with no
+        login and no emails. If someone wants to use the app, send them a login later from
+        their client page.
       </p>
 
       <label className="mt-4 block">

@@ -96,12 +96,8 @@ export default async function handler(request, response) {
       });
     }
 
+    // Client IDs are internal; make one from the name when none is given.
     if (!clientId) {
-      if (withApp) {
-        return response.status(400).json({
-          error: "Client ID is required.",
-        });
-      }
       clientId = await uniqueClientId(serverSupabase, slugClientId(fullName));
     }
 

@@ -2,10 +2,16 @@ import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import TrainerLayout from "../components/TrainerLayout";
 import PageHeader from "../components/ui/PageHeader";
+import { Link } from "react-router-dom";
 import AddClientsWithoutApp from "../components/AddClientsWithoutApp";
+import { loginMessage, type CoachingType } from "../lib/coaching";
 
 export default function CreateClient() {
-  const [mode, setMode] = useState<"app" | "none">("app");
+  const [mode, setMode] = useState<"one" | "many">("one");
+  // A login is only created when the trainer chooses to send one.
+  const [sendLogin, setSendLogin] = useState(false);
+  const [coachingType, setCoachingType] = useState<CoachingType>("in_person");
+  const [createdClient, setCreatedClient] = useState<{ id: string; name: string } | null>(null);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [clientId, setClientId] = useState("");
@@ -30,15 +36,21 @@ export default function CreateClient() {
   async function createClientProfile(event: React.FormEvent) {
     event.preventDefault();
 
-    if (!email.trim() || !fullName.trim() || !clientId.trim()) {
-      setStatusMessage("Email, full name, and client ID are required.");
+    if (!fullName.trim()) {
+      setStatusMessage("Add the client's name.");
+      return;
+    }
+
+    if (sendLogin && !email.trim()) {
+      setStatusMessage('Add their email to send them a login, or untick "Send them an app login now".');
       return;
     }
 
     setIsSaving(true);
     setTemporaryPassword("");
     setCreatedClientEmail("");
-    setStatusMessage("Creating client account...");
+    setCreatedClient(null);
+    setStatusMessage(sendLogin ? "Creating client and login..." : "Adding client...");
 
     const cleanEmail = email.trim().toLowerCase();
     const cleanFullName = fullName.trim();
@@ -66,9 +78,11 @@ export default function CreateClient() {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          email: cleanEmail,
+          email: sendLogin ? cleanEmail : "",
           fullName: cleanFullName,
           clientId: cleanClientId,
+          coachingType,
+          appAccess: sendLogin ? "active" : "none",
         }),
       });
 
@@ -94,7 +108,7 @@ export default function CreateClient() {
         return;
       }
 
-      if (!newTemporaryPassword) {
+      if (sendLogin && !newTemporaryPassword) {
         setStatusMessage(
           "Client account was created, but no temporary password was returned. Check api/invite-client.js response."
         );
@@ -155,11 +169,15 @@ export default function CreateClient() {
       return;
     }
 
-    setCreatedClientEmail(cleanEmail);
-    setTemporaryPassword(newTemporaryPassword);
-    setStatusMessage(
-      "Client account created successfully. Copy the login details below and send them to the client."
-    );
+    setCreatedClient({ id: newUserId, name: cleanFullName });
+    if (sendLogin) {
+      setCreatedClientEmail(cleanEmail);
+      setTemporaryPassword(newTemporaryPassword);
+      setStatusMessage("Client added. Copy the login details below and send them to the client.");
+    } else {
+      setStatusMessage("");
+    }
+    setSendLogin(false);
 
     setEmail("");
     setFullName("");
@@ -181,15 +199,7 @@ export default function CreateClient() {
   }
 
   function copyLoginDetails() {
-    const message = `Hey! I created your CoachSync account.
-
-Login link: https://coachsync-rust.vercel.app
-Email: ${createdClientEmail}
-Temporary password: ${temporaryPassword}
-
-Once you log in, you’ll be able to view your plan, workouts, goals, and progress.`;
-
-    navigator.clipboard.writeText(message);
+    navigator.clipboard.writeText(loginMessage(createdClientEmail, temporaryPassword));
     setStatusMessage("Login message copied. You can now send it to the client.");
   }
 
@@ -199,14 +209,14 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
           backTo="/clients"
           backLabel="Clients"
           title="Add client"
-          description="Add clients who use the app, or ones you manage yourself without it."
+          description="Just a name is enough. Send them an app login now or any time later, only if they want to use the app."
         />
 
         <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-white p-1" role="tablist">
           {(
             [
-              ["app", "With app login"],
-              ["none", "Without the app"],
+              ["one", "One client"],
+              ["many", "Several at once"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -224,7 +234,7 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
           ))}
         </div>
 
-        {mode === "none" ? (
+        {mode === "many" ? (
           <AddClientsWithoutApp />
         ) : (
 
@@ -236,17 +246,9 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
           <div className="space-y-6 sm:space-y-8">
             <FormSection
               title="Client Info"
-              description="Enter the client's email and name. CoachSync will create their account and generate a temporary password."
+              description="Their name is all you need. Everything else is optional."
             >
-              <div className="grid gap-4 md:grid-cols-3">
-                <Input
-                  label="Client Email"
-                  value={email}
-                  onChange={setEmail}
-                  placeholder="client@email.com"
-                  type="email"
-                />
-
+              <div className="grid gap-4 md:grid-cols-2">
                 <Input
                   label="Full Name"
                   value={fullName}
@@ -254,18 +256,64 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
                   placeholder="Adam Smith"
                 />
 
-                <Input
-                  label="Client ID"
-                  value={clientId}
-                  onChange={setClientId}
-                  placeholder="adam"
-                />
+                <div>
+                  <span className="mb-2 block text-sm font-semibold text-ink/80">Coaching</span>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1" role="radiogroup" aria-label="Coaching type">
+                    {(
+                      [
+                        ["in_person", "In person"],
+                        ["online", "Online"],
+                      ] as [CoachingType, string][]
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={coachingType === value}
+                        onClick={() => setCoachingType(value)}
+                        className={`h-10 rounded-lg text-sm font-bold ${
+                          coachingType === value ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <p className="mt-3 text-sm leading-6 text-muted">
-                Client ID should be simple lowercase text like adam, suzanne, or
-                robert.
-              </p>
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
+                <input
+                  type="checkbox"
+                  checked={sendLogin}
+                  onChange={(event) => setSendLogin(event.target.checked)}
+                  className="mt-0.5 h-5 w-5 accent-[var(--color-accent)]"
+                />
+                <span>
+                  <span className="block text-sm font-bold text-ink">Send them an app login now</span>
+                  <span className="block text-sm text-muted">
+                    Only if they've chosen to use the app. Otherwise leave this off: you can send a login any time from their client page.
+                  </span>
+                </span>
+              </label>
+
+              {sendLogin && (
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <Input
+                    label="Client Email"
+                    value={email}
+                    onChange={setEmail}
+                    placeholder="client@email.com"
+                    type="email"
+                  />
+                  <Input
+                    label="Client ID (optional)"
+                    value={clientId}
+                    onChange={setClientId}
+                    placeholder="Made from their name if blank"
+                  />
+                </div>
+              )}
             </FormSection>
 
             <FormSection
@@ -359,6 +407,21 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
             </p>
           )}
 
+          {createdClient && !temporaryPassword && (
+            <div className="mt-6 rounded-[18px] border border-emerald-100 bg-emerald-50 p-5">
+              <h2 className="text-lg font-bold text-emerald-900">{createdClient.name} added</h2>
+              <p className="mt-1 text-sm leading-6 text-emerald-800">
+                No login was created. Program them, run sessions and track progress as normal.
+              </p>
+              <Link
+                to={`/clients/${createdClient.id}`}
+                className="mt-3 inline-flex rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                Open {createdClient.name.split(" ")[0]}'s page
+              </Link>
+            </div>
+          )}
+
           {temporaryPassword && createdClientEmail && (
             <div className="mt-6 rounded-[18px] border border-emerald-100 bg-emerald-50 p-5">
               <h2 className="text-lg font-bold text-emerald-900">
@@ -373,7 +436,7 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
               <div className="mt-4 space-y-3 rounded-2xl bg-white p-4 text-sm text-ink/80">
                 <p>
                   <span className="font-bold">Login link:</span>{" "}
-                  https://coachsync-rust.vercel.app
+                  {window.location.origin}
                 </p>
 
                 <p>
@@ -402,7 +465,7 @@ Once you log in, you’ll be able to view your plan, workouts, goals, and progre
             disabled={isSaving}
             className="mt-6 w-full rounded-2xl bg-accent px-5 py-4 font-semibold text-white transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSaving ? "Creating Client..." : "Create Client Account"}
+            {isSaving ? "Saving..." : sendLogin ? "Add client & create login" : "Add client"}
           </button>
         </form>
         )}
