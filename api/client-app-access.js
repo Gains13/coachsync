@@ -8,6 +8,8 @@ import {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // grant:  give a managed (no-app) client a real login, returns a temporary password
+// resend: new temporary password for a client who already has app access
+//         (e.g. the first one was never saved); also clears any lock-out
 // revoke: block a client's login and mark them as managed without the app
 export default async function handler(req, res) {
   try {
@@ -17,13 +19,15 @@ export default async function handler(req, res) {
     const { clientUserId, action } = req.body || {};
     const email = String(req.body?.email || "").trim().toLowerCase();
 
-    if (!clientUserId || !["grant", "revoke"].includes(action)) {
-      return res.status(400).json({ error: "clientUserId and action (grant or revoke) are required." });
+    if (!clientUserId || !["grant", "resend", "revoke"].includes(action)) {
+      return res
+        .status(400)
+        .json({ error: "clientUserId and action (grant, resend or revoke) are required." });
     }
 
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
-      .select("id, role, full_name")
+      .select("*")
       .eq("id", clientUserId)
       .maybeSingle();
 
@@ -38,6 +42,41 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: authError?.message || "Client login record not found." });
     }
     const metadata = authData.user.user_metadata || {};
+
+    if (action === "resend") {
+      const loginEmail = authData.user.email || "";
+
+      if (profile.app_access === "none" || isPlaceholderEmail(loginEmail)) {
+        return res.status(400).json({
+          error: "This client doesn't have app access yet. Use Send app login instead.",
+        });
+      }
+
+      const temporaryPassword = createTemporaryPassword();
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(clientUserId, {
+        password: temporaryPassword,
+        ban_duration: "none",
+        user_metadata: { ...metadata, must_change_password: true },
+      });
+      if (error) return res.status(400).json({ error: error.message });
+
+      // A fresh login shouldn't be blocked by old failed attempts.
+      const { error: securityError } = await supabaseAdmin.from("login_security").upsert(
+        {
+          email: loginEmail,
+          failed_attempts: 0,
+          locked_until: null,
+          status: "active",
+          last_failed_at: null,
+          suspended_at: null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "email" }
+      );
+      if (securityError) console.error("Could not clear login lock-out:", securityError.message);
+
+      return res.status(200).json({ success: true, email: loginEmail, temporaryPassword });
+    }
 
     if (action === "revoke") {
       const { error } = await supabaseAdmin.auth.admin.updateUserById(clientUserId, {

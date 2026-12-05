@@ -84,6 +84,13 @@ export async function grantAppAccess(clientUserId: string, email: string) {
   });
 }
 
+export async function resendLoginDetails(clientUserId: string) {
+  return trainerPost<{ email: string; temporaryPassword: string }>("/api/client-app-access", {
+    clientUserId,
+    action: "resend",
+  });
+}
+
 export async function revokeAppAccess(clientUserId: string) {
   return trainerPost<{ appAccess: AppAccess }>("/api/client-app-access", {
     clientUserId,

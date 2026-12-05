@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { btnGhost, btnPrimary } from "./ui/styles";
+import { loginMessage, resendLoginDetails } from "../lib/coaching";
 
 type ClientLoginActionsProps = {
   client: { id: string; full_name: string };
@@ -44,12 +45,59 @@ export default function ClientLoginActions({
   client,
   disabled = false,
 }: ClientLoginActionsProps) {
-  const [busyAction, setBusyAction] = useState<"reset" | "reactivate" | null>(
-    null
-  );
+  const [busyAction, setBusyAction] = useState<
+    "reset" | "reactivate" | "resend" | null
+  >(null);
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [resetLink, setResetLink] = useState("");
+  const [login, setLogin] = useState<{ email: string; password: string } | null>(null);
+
+  // New temporary password + copy-ready message, for when the first login
+  // details were never saved or sent. The old password stops working.
+  async function resendLogin() {
+    const confirmed = window.confirm(
+      `Create new login details for ${client.full_name}?\n\nTheir old password will stop working. They'll choose their own password when they log in.`
+    );
+    if (!confirmed) return;
+
+    setBusyAction("resend");
+    setResetLink("");
+    setLogin(null);
+    showMessage("");
+
+    const { data, error } = await resendLoginDetails(client.id);
+    setBusyAction(null);
+
+    if (error || !data?.temporaryPassword) {
+      showMessage("Could not create login details: " + (error || "nothing was returned."), true);
+      return;
+    }
+
+    setLogin({ email: data.email, password: data.temporaryPassword });
+    const copied = await copyToClipboard(loginMessage(data.email, data.temporaryPassword));
+    showMessage(
+      copied
+        ? `New login details copied. Paste them into a message to ${client.full_name}.`
+        : `New login details ready below. Send them to ${client.full_name}.`
+    );
+  }
+
+  async function copyLogin() {
+    if (!login) return;
+    const copied = await copyToClipboard(loginMessage(login.email, login.password));
+    showMessage(copied ? "Login message copied." : "Could not copy. Select the details below and copy them.", !copied);
+  }
+
+  async function shareLogin() {
+    if (!login) return;
+    try {
+      await navigator.share({ title: "Your CoachSync login", text: loginMessage(login.email, login.password) });
+    } catch (error) {
+      // Closing the share sheet also rejects, so there's nothing to report.
+      console.error(error);
+    }
+  }
 
   function showMessage(text: string, error = false) {
     setMessage(text);
@@ -70,6 +118,7 @@ export default function ClientLoginActions({
   async function generateResetLink() {
     setBusyAction("reset");
     setResetLink("");
+    setLogin(null);
     showMessage("");
 
     try {
@@ -164,6 +213,15 @@ export default function ClientLoginActions({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          onClick={resendLogin}
+          disabled={isBusy}
+          className={`${btnGhost} h-9 disabled:opacity-50`}
+        >
+          {busyAction === "resend" ? "Creating..." : "Resend login details"}
+        </button>
+
+        <button
+          type="button"
           onClick={generateResetLink}
           disabled={isBusy}
           className={`${btnGhost} h-9 disabled:opacity-50`}
@@ -190,6 +248,42 @@ export default function ClientLoginActions({
         >
           {message}
         </p>
+      )}
+
+      {login && (
+        <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+          <p className="text-xs font-semibold text-emerald-800">
+            New login details (only shown now)
+          </p>
+          <dl className="mt-2 space-y-1 text-sm">
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-muted">Link:</dt>
+              <dd className="font-semibold text-ink">{window.location.origin}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-muted">Email:</dt>
+              <dd className="break-all font-semibold text-ink">{login.email}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-muted">Temporary password:</dt>
+              <dd className="break-all font-mono font-semibold text-ink">{login.password}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={copyLogin} className={`${btnPrimary} h-9`}>
+              Copy login message
+            </button>
+            {"share" in navigator && (
+              <button type="button" onClick={shareLogin} className={`${btnGhost} h-9`}>
+                Send
+              </button>
+            )}
+            <button type="button" onClick={() => setLogin(null)} className={`${btnGhost} h-9`}>
+              Done
+            </button>
+          </div>
+        </div>
       )}
 
       {resetLink && (
